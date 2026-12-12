@@ -79,12 +79,18 @@ async def discover_phone_number(session: aiohttp.ClientSession) -> str | None:
     if not accounts:
         log.error("signal-cli has no registered account — run `make link` or `make register` first")
         return None
-    if len(accounts) > 1:
+    # Older signal-cli-rest-api returns ["+43..."], newer [{"number": "+43...", "aci": "..."}].
+    numbers = [a.get("number") if isinstance(a, dict) else a for a in accounts]
+    numbers = [n for n in numbers if isinstance(n, str) and n]
+    if not numbers:
+        log.error("could not read a phone number from /v1/accounts: %s", accounts)
+        return None
+    if len(numbers) > 1:
         log.warning(
             "signal-cli has multiple accounts %s — using %s; set SIGNAL_PHONE_NUMBER to override",
-            accounts, accounts[0],
+            numbers, numbers[0],
         )
-    return accounts[0]
+    return numbers[0]
 
 
 # ── Receive: WebSocket → notifications queue ──────────────────────────────────
